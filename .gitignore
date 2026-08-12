@@ -1,0 +1,75 @@
+# Environment variables - SENSITIVE DATA
+.env
+.streamlit/.secrets.toml
+backend/.streamlit/secrets.toml
+*.env.local
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+.venv/
+venv/
+news_env/
+env/
+ENV/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+logs/
+*.log
+*.log.*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Models (large files)
+models/
+*.bin
+*.pt
+*.pth
+
+# Temporary files
+query
+temp/
+tmp/
+*.tmp
+
+# Local debug scripts with hardcoded credentials
+test_passwords.py

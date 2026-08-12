@@ -12,6 +12,10 @@ from typing import List, Optional, Dict, Any
 from datetime import datetime, timedelta
 import uvicorn
 from pydantic import BaseModel
+import os
+import asyncio
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 
 # NOTE: do NOT import heavy modules at top-level. Use package-qualified names inside ensure_components().
 # This avoids import-time errors and lets uvicorn find `app` quickly.
@@ -35,6 +39,10 @@ clusterer = None
 summarizer = None
 bias_analyzer = None
 category_classifier = None
+
+# Scheduler for real-time updates
+scheduler = BackgroundScheduler()
+scheduler_running = False
 
 def ensure_components():
     """
@@ -237,6 +245,88 @@ async def health_check():
         "status": "healthy",
         "timestamp": datetime.utcnow(),
         "database": db_ok
+    }
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Start background scheduler on application startup"""
+    global scheduler_running
+    
+    enable_scheduler = os.getenv("ENABLE_SCHEDULER", "false").lower() == "true"
+    
+    if enable_scheduler:
+        interval_hours = int(os.getenv("FETCH_INTERVAL_HOURS", "6"))
+        
+        # Add job to scheduler
+        scheduler.add_job(
+            func=scheduled_news_fetch,
+            trigger=IntervalTrigger(hours=interval_hours),
+            id='news_fetch_job',
+            name='Automatic News Fetching',
+            replace_existing=True
+        )
+        
+        scheduler.start()
+        scheduler_running = True
+        print(f"✅ Real-time scheduler started: Fetching news every {interval_hours} hours")
+    else:
+        print("ℹ️  Scheduler disabled. Set ENABLE_SCHEDULER=true to enable automatic fetching.")
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Cleanup on shutdown"""
+    global scheduler_running
+    if scheduler_running:
+        scheduler.shutdown()
+        scheduler_running = False
+        print("🛑 Scheduler stopped")
+
+
+def scheduled_news_fetch():
+    """Background job to fetch news periodically"""
+    print(f"\n{'='*60}")
+    print(f"🔄 Scheduled News Fetch - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print(f"{'='*60}\n")
+    
+    try:
+        # Run the pipeline synchronously in the background thread
+        import asyncio
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        loop.run_until_complete(run_pipeline())
+        loop.close()
+        
+        print(f"\n✅ Scheduled fetch completed successfully")
+    except Exception as e:
+        print(f"\n❌ Scheduled fetch failed: {str(e)}")
+
+
+@app.get("/scheduler/status")
+async def get_scheduler_status():
+    """Get current scheduler status and next run time"""
+    if not scheduler_running:
+        return {
+            "enabled": False,
+            "message": "Scheduler is disabled. Set ENABLE_SCHEDULER=true to enable."
+        }
+    
+    jobs = scheduler.get_jobs()
+    job_info = []
+    
+    for job in jobs:
+        job_info.append({
+            "id": job.id,
+            "name": job.name,
+            "next_run": job.next_run_time.isoformat() if job.next_run_time else None
+        })
+    
+    return {
+        "enabled": True,
+        "running": scheduler.running,
+        "jobs": job_info,
+        "interval_hours": int(os.getenv("FETCH_INTERVAL_HOURS", "6"))
     }
 
 
